@@ -673,7 +673,6 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
         working_point.shift_x(mu_idx, new_mu - old_mu);
         int no_cuts = lp.num_row_ - starting_num_row;
         for (int i = 0; i < no_cuts - 1; ++i ) {
-        // for (int i = working_point.x.size() - no_cuts + 1; i < working_point.x.size(); ++i ) {
           int cut_idx = working_point.x.size() - no_cuts + 1 + i;
           if (was_cut_objective.at(i)) working_point.shift_x(cut_idx, -(new_mu - old_mu));
         }
@@ -689,7 +688,6 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
     auto start = timer.read();
     auto ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, working_point);
     auto end =  timer.read();
-    assert(end - start > 0);
     master_time += end - start;
     if (ret == HighsStatus::kError) {
       auto start = timer.read();
@@ -699,39 +697,21 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
       master_time += end - start;
       if (ret == HighsStatus::kError) {assert(1==0); error = true; return false;}
     }
-    // double dobj;
-    // computeDualObjectiveValue(master.getModel(), stabilised_solution, dobj);
-    // double pobj = computeObjectiveValue(lp, stabilised_solution);
-    // double pdgap = std::abs(pobj - dobj) / (1.0 + 0.5 * std::abs(pobj + dobj));
-    // CsvLogger("/tmp/gaps.csv") << std::vector<double> {tolerance, pdgap};
-
     stabilised_solution.row_dual = {};
     master.setSolution(stabilised_solution);
-    
-
-    // solve_problem_with_logging(master);
     solution = master.getSolution().col_value;
-    // solution = stabilised_solution.col_value;
-    
-    // master.setOptionValue("presolve", kHighsOnString);
     master.setOptionValue("optimality_tolerance", 1e-6);
     master.setOptionValue("ipm_optimality_tolerance", 1e-6);
     master.setOptionValue("hipo_optimize_below_accuracy", true);
     master.setOptionValue("max_centring_steps_hipo", 0);
-    // solve_problem_with_logging(master);
-    // assert(point.is_setup);
     auto store = working_point;
     start = timer.read();
-    // point = {};
     ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, working_point);
-    // ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, point);
     end =  timer.read();
     if (ret == HighsStatus::kError) {assert(1 == 0); error = true; return false;}
     assert(end - start > 0);
     master_time += end - start;
-    // master.setSolution(stabilised_solution);
     computeDualObjectiveValue(master.getModel(), stabilised_solution, m_LBD);
-    // solve_problem_with_logging(master);
 
     working_point = store;
     return true;
