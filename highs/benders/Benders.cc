@@ -620,7 +620,10 @@ void PrimalDualMasterProblem::pass_model(HighsModel const & model, int num_mu) {
 bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double solution_cost) {
     was_cut_objective.push_back(solution_cost < kHighsInf);
     in_proximal = true;
-    auto tolerance = UBD < kHighsInf && LBD > -kHighsInf ? D * (UBD-LBD)/(1+std::fabs(UBD)) : 1.;
+    auto relgap = UBD < kHighsInf && LBD > -kHighsInf ? (UBD-LBD)/(1+std::fabs(UBD)) : 1.;
+    auto tolerance = UBD < kHighsInf && LBD > -kHighsInf  ? relgap / D : 1.;
+    // auto tolerance = std::min({2.75 * relgap * relgap, 1.97, 2.069 -0.342 * std::log(relgap)});
+    tolerance = std::max(tolerance, 1e-6);
     master.setOptionValue("optimality_tolerance", tolerance);
     master.setOptionValue("ipm_optimality_tolerance", tolerance);
     master.setOptionValue("solver", kHipoString);
@@ -686,9 +689,16 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
     auto start = timer.read();
     auto ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, working_point);
     auto end =  timer.read();
-    if (ret == HighsStatus::kError) { assert(1==0); error = true; return false;}
     assert(end - start > 0);
     master_time += end - start;
+    if (ret == HighsStatus::kError) {
+      auto start = timer.read();
+      working_point.is_setup = false;
+      auto ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, working_point);
+      auto end =  timer.read();
+      master_time += end - start;
+      if (ret == HighsStatus::kError) {assert(1==0); error = true; return false;}
+    }
     // double dobj;
     // computeDualObjectiveValue(master.getModel(), stabilised_solution, dobj);
     // double pobj = computeObjectiveValue(lp, stabilised_solution);
