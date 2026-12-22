@@ -6,8 +6,8 @@
 #$ -l h_rt=48:00:00
 
 cp ../build/bin/experiments .
-ALGORITHM="pd" LOGFILE="../../results_${ALGORITHM}.csv" EPS="1e-6"
-while IFS=, read -r COREFILE TIMEFILE STOCHFILE NOTE EXPECTED SUBLB
+ALGORITHM="standard" LOGFILE="../../results_${ALGORITHM}.csv" EPS="1e-6"
+while IFS=, read -r COREFILE TIMEFILE STOCHFILE NOTE SUBLB
 do
         ./experiments $ALGORITHM $EPS $LOGFILE $COREFILE $STOCHFILE $TIMEFILE $NOTE $SUBLB
 done < tests.csv
