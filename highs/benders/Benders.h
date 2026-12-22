@@ -191,8 +191,7 @@ class StandardMasterProblem : public MasterProblem {
 };
 
 class PrimalDualMasterProblem : public MasterProblem {
-  bool in_proximal = false;
-  std::vector<double> solution;
+  std::vector<double> stabilised_solution;
   hipo::Solver::WorkingPoint working_point {};
   hipo::Model model {};
   int mu_idx = -1;
@@ -206,13 +205,13 @@ class PrimalDualMasterProblem : public MasterProblem {
     : D(D), recentring(1-accuracy), dual_feas_start(dual_feas_start), maxtol(maxtol), opttol(opttol) {}
   void pass_model(HighsModel const & model, int num_mu=1);
   bool solve(double UBD, double LBD, double eps, double solution_cost); 
-  double get_stabilization_tolerance(double UBD, double LBD);
-  void ipm_stabilization_setup(double tolerance);
-  void ipm_optimizaiton_setup();
+  double get_stabilisation_tolerance(double UBD, double LBD);
+  void ipm_stabilisation_setup(double tolerance);
+  void ipm_optimisation_setup();
   void ipm_general_setup();
   void warm_start_ipm(bool was_obj_cut);
   HighsStatus solve_ipm(HighsLp const & lp, HighsTimer & timer, HighsSolution & solution, hipo::Solver::WorkingPoint & wp);
-  std::vector<double> getMasterValues() const {return in_proximal ? solution : MasterProblem::getMasterValues(); }
+  std::vector<double> getMasterValues() const {return stabilised_solution.empty() ? MasterProblem::getMasterValues() : stabilised_solution; }
 };
 
 class LevelSetMasterProblem : public MasterProblem {
