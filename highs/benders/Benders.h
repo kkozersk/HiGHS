@@ -67,30 +67,6 @@ struct Cut {
   double rhs;
 };
 
-class CsvLogger : public std::ofstream {
-  public:
-  CsvLogger(std::string const & filename) : std::ofstream(filename, std::ios::app) {};
-  virtual ~CsvLogger()=default;
-  CsvLogger & operator<<(double val) { std::ofstream::operator<<(val) << ","; return *this;}
-  CsvLogger & operator<<(int val) { std::ofstream::operator<<(val) << ","; return *this;}
-  CsvLogger & operator<<(bool val) { std::ofstream::operator<<(val) << ","; return *this;}
-  CsvLogger & operator<<(std::string const & val) { std::operator<<(*this, val) << ","; return *this; }
-  CsvLogger & newline() { std::endl(*this); return *this; }
-  CsvLogger & log_predicate(std::vector<bool> const & preds, std::string const & on_true, std::string const & on_false) {
-    for (auto pred : preds) operator<<(pred ? on_true : on_false);
-    return newline();
-  }
-  template <typename T>
-  CsvLogger & log_with_note(T const & val, std::string const & note) {
-    std::ofstream::operator<<(val) << note << ","; return *this;
-  }
-  template <typename T>
-  CsvLogger & operator<<(std::vector<T> const & vals) {
-    for (T const & val: vals) std::ofstream::operator<<(val) << ",";
-    return newline();
-  }
-};
-
 struct  BendersRet {
   double result;
   int iter;
@@ -100,12 +76,6 @@ struct  BendersRet {
   bool was_error = false;
   BendersRet(double gap=0, double res=kHighsInf, BendersIterationInfo info={}, int iter=-1)
     : result(res), iter(iter), gap(gap), master_time(info.master_time), sub_time(info.sub_time) {}
-  void note(double expected, std::string const & problem, std::string const & logfile) {
-    CsvLogger of(logfile);
-    of << problem << result << result - expected  << gap << iter << master_time << sub_time;
-    of.newline();
-  }
-  std::string operator()() const { return std::to_string(result) + " " + std::to_string(iter);}
 };
 
 

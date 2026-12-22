@@ -8,7 +8,7 @@ const int max_iters = 5000;
 
 int main(int argc, char**  argv) {
   if (argc < 9) {
-    std::cerr << "Usage: "<< argv[0] << argc << " [algorithm] [eps] [logfile] [corefile] [stochfile] [timefile] [testname] [subproblem lb]" << std::endl;
+    std::cerr << "Usage: "<< argv[0] << " algorithm eps logfile corefile stochfile timefile testname subproblem_lb [D]" << std::endl;
     return 1;
   }
   std::string algorithm = argv[1];
@@ -19,14 +19,7 @@ int main(int argc, char**  argv) {
   std::string timefile = argv[6];
   std::string note = argv[7];
   double sub_lb = std::stod(argv[8]);
-  double D;
-  if (algorithm == "pd")
-	  if (argc < 10) {
-		std::cerr << "Usage for the PD algorithm: "<< argv[0] << argc << " pd [eps] [logfile] [corefile] [stochfile] [timefile] [testname] [subproblem lb] [D]" << std::endl;
-		return 1;
-	  }
- 	 else D = std::stod(argv[9]); 
-
+  double D = (algorithm == "pd" && argc >= 10) ? std::stod(argv[9]) : 2. ;
   Highs highs;
   auto core_and_tree = build_stochastic_tree(corefile, timefile, stochfile);
   MasterProblem * master;
@@ -36,8 +29,8 @@ int main(int argc, char**  argv) {
   else if (algorithm == "ipm") { master = new LevelSetIpmMasterProblem(); }
   else { assert (1==0); }
   auto res = benders_l_shaped(core_and_tree.first, core_and_tree.second, {}, sub_lb, *master, eps, max_iters, BendersAlgorithm::GAP::RELGAP);
-  res.note(-kHighsInf, note, logfile);
-
+  std::ofstream (logfile, std::ios::app) << note << "," << res.result << "," << res.gap << "," << res.iter <<
+     "," << res.master_time << "," << res.sub_time << std::endl;
   delete master;
   return 0;
 }
