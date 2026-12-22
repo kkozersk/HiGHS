@@ -531,7 +531,6 @@ void PrimalDualMasterProblem::ipm_optimizaiton_setup() {
 
 void PrimalDualMasterProblem::warm_start_ipm(bool was_obj_cut) {
     auto lp = master.getLp(); lp.ensureRowwise();
-    working_point.undo_scaling(model);
     double infeas_eps = 1e-4;
     double new_slack;
     if (was_obj_cut) {
@@ -558,8 +557,7 @@ void PrimalDualMasterProblem::warm_start_ipm(bool was_obj_cut) {
     working_point.push_back(new_slack, working_point.xl.back(), -new_slack, 0, working_point.zl.back(), infeas_eps);
 }
 
-HighsStatus PrimalDualMasterProblem::solve_ipm(HighsLp const & lp, HighsSolution & solution, hipo::Solver::WorkingPoint & wp) {
-    HighsTimer timer;
+HighsStatus PrimalDualMasterProblem::solve_ipm(HighsLp const & lp, HighsTimer & timer, HighsSolution & solution, hipo::Solver::WorkingPoint & wp) {
     HighsBasis basis = master.getBasis();
     HighsModelStatus status = master.getModelStatus();
     HighsInfo info = master.getInfo();
@@ -581,53 +579,33 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
       master.setOptionValue("presolve", kHighsOnString);
       master.setOptionValue("optimality_tolerance", 1e-8);
       solve_problem_with_logging(master);
-      master.getDualObjectiveValue(m_LBD);
       return true;
     }
-    HighsTimer timer;
-    HighsBasis basis = master.getBasis();
-    HighsSolution stabilised_solution = master.getSolution();
-    HighsModelStatus status = master.getModelStatus();
-    HighsInfo info = master.getInfo();
-    // TODO error
-    HighsCallback callback(&master);
-    timer.start();
+    HighsTimer timer; timer.start();
     auto lp = master.getLp(); lp.ensureColwise();
-    hipo::Model new_model = hipo::Model {};
-    new_model.init(lp, {});
-    auto is_working_point_setup = working_point.is_setup;
+    working_point.undo_scaling(model);
+    model = hipo::Model {}; model.init(lp, {});
     if (working_point.is_setup) {
       warm_start_ipm(solution_cost < kHighsInf);
       if (!dual_feas_start) working_point.dual_reciprocal();
-      working_point.apply_scaling(new_model);
     }
-    model = new_model;
-    auto start = timer.read();
-    auto ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, working_point);
-    auto end =  timer.read();
-    master_time += end - start;
+    working_point.apply_scaling(model);
+    HighsSolution working_solution = master.getSolution();
+    auto ret = solve_ipm(lp, timer, working_solution, working_point);
     if (ret == HighsStatus::kError) {
-      auto start = timer.read();
       working_point.is_setup = false;
-      auto ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, working_point);
-      auto end =  timer.read();
-      master_time += end - start;
+      ret = solve_ipm(lp, timer, working_solution, working_point);
       if (ret == HighsStatus::kError) {assert(1==0); error = true; return false;}
     }
-    stabilised_solution.row_dual = {};
-    master.setSolution(stabilised_solution);
+    working_solution.row_dual = {};
+    master.setSolution(working_solution);
     solution = master.getSolution().col_value;
     ipm_optimizaiton_setup();
     auto store = working_point;
-    start = timer.read();
-    ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, working_point);
-    end =  timer.read();
+    ret = solve_ipm(lp, timer, working_solution, working_point);
     if (ret == HighsStatus::kError) {assert(1 == 0); error = true; return false;}
-    assert(end - start > 0);
-    master_time += end - start;
-    computeDualObjectiveValue(master.getModel(), stabilised_solution, m_LBD);
-
     working_point = store;
+    master.setSolution(working_solution);
     return true;
     // return !info.was_error; //TODO better status checking
 }

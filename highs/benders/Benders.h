@@ -195,7 +195,6 @@ class PrimalDualMasterProblem : public MasterProblem {
   std::vector<double> solution;
   hipo::Solver::WorkingPoint working_point {};
   hipo::Model model {};
-  double m_LBD = -kHighsInf;
   int mu_idx = -1;
   std::vector<bool> was_cut_objective {};
   double D;
@@ -212,9 +211,8 @@ class PrimalDualMasterProblem : public MasterProblem {
   void ipm_optimizaiton_setup();
   void ipm_general_setup();
   void warm_start_ipm(bool was_obj_cut);
-  HighsStatus solve_ipm(HighsLp const & lp, HighsSolution & solution, hipo::Solver::WorkingPoint & wp);
+  HighsStatus solve_ipm(HighsLp const & lp, HighsTimer & timer, HighsSolution & solution, hipo::Solver::WorkingPoint & wp);
   std::vector<double> getMasterValues() const {return in_proximal ? solution : MasterProblem::getMasterValues(); }
-  virtual double getLBD() const { return m_LBD > -kHighsInf ? m_LBD : MasterProblem::getLBD(); } // TODO might not work for MILP?
 };
 
 class LevelSetMasterProblem : public MasterProblem {
