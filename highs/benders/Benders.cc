@@ -359,35 +359,6 @@ bool StandardMasterProblem::solve(double UBD, double LBD, double eps, double sol
   return !error;
 }
 
-bool ProximalIPMMasterProblem::solve(double UBD, double LBD, double eps, double solution_cost) {
-    in_proximal = true;
-    master.setOptionValue("optimality_tolerance", 1e-6);
-    master.setOptionValue("ipm_optimality_tolerance", 1e-6);
-    master.setOptionValue("ipm_iteration_limit", optim_steps);
-    master.setOptionValue("solver", kHipoString);
-    master.setOptionValue("run_crossover", kHighsOffString);
-    master.setOptionValue("centring_gamma", centring);
-    master.setOptionValue("max_centring_steps_hipo", 100);
-    master.setOptionValue("recentring_step", 1.0);
-    master.setOptionValue("refine_with_ipx", false);
-    if (is_close(UBD, LBD, eps)) {
-      in_proximal = false;
-      master.setOptionValue("solver", kSimplexString);
-      master.setOptionValue("optimality_tolerance", 1e-8);
-      solve_problem_with_logging(master);
-      return true;
-    }
-    if (solution_cost < kHighsInf && ++feas_iter_counter % increment_every_n_iter == 0) {
-      master.setOptionValue("ipm_iteration_limit", ++optim_steps);
-    }
-    solve_problem_with_logging(master);
-    solution = master.getSolution().col_value;
-    master.setOptionValue("optimality_tolerance", 1e-8);
-    solve_problem_with_logging(master);
-    return true;
-    // return !info.was_error; //TODO better status checking
-}
-
 HighsHessian LevelSetQpMasterProblem::create_level_set_hessian(int num_master_variables, int num_mu) const {
   HighsHessian hess;
   hess.dim_ = num_master_variables + num_mu; //1?

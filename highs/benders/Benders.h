@@ -222,22 +222,6 @@ class StandardMasterProblem : public MasterProblem {
   bool solve(double UBD, double LBD, double eps, double solution_cost); 
 };
 
-
-class ProximalIPMMasterProblem : public MasterProblem {
-  int optim_steps;
-  int increment_every_n_iter;
-  int feas_iter_counter;
-  double centring;
-  bool in_proximal = false;
-  std::vector<double> solution;
-  public:
-  ProximalIPMMasterProblem(int starting_optim_steps = 5, int increment_every_n_iter=2, double centring=1e-5):
-    optim_steps(starting_optim_steps), increment_every_n_iter(increment_every_n_iter), feas_iter_counter(0), centring(centring) 
-    {}
-  bool solve(double UBD, double LBD, double eps, double solution_cost); 
-  std::vector<double> getMasterValues() const {return in_proximal ? solution : MasterProblem::getMasterValues(); }
-};
-
 class PrimalDualMasterProblem : public MasterProblem {
   bool in_proximal = false;
   std::vector<double> solution;
