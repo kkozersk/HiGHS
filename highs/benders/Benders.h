@@ -1,16 +1,14 @@
 #pragma once
-#include <fstream>
-#include <ios>
 #include <set>
 #include <regex>
 #include <string>
-#include <iostream>
 #include "util/HighsInt.h"
 #include "Highs.h"
 #include "lp_data/HighsLp.h"
 #include "io/SMPS.h"
 #include "util/HighsSparseMatrix.h"
 #include "ipm/hipo/ipm/Solver.h"
+#include "ipm/hipo/ipm/Model.h"
 
 struct RowDivision {
   std::set<HighsInt> master_rows;
@@ -209,6 +207,12 @@ class PrimalDualMasterProblem : public MasterProblem {
     : D(D), recentring(1-accuracy), dual_feas_start(dual_feas_start), maxtol(maxtol), opttol(opttol) {}
   void pass_model(HighsModel const & model, int num_mu=1);
   bool solve(double UBD, double LBD, double eps, double solution_cost); 
+  double get_stabilization_tolerance(double UBD, double LBD);
+  void ipm_stabilization_setup(double tolerance);
+  void ipm_optimizaiton_setup();
+  void ipm_general_setup();
+  void warm_start_ipm(bool was_obj_cut);
+  HighsStatus solve_ipm(HighsLp const & lp, HighsSolution & solution, hipo::Solver::WorkingPoint & wp);
   std::vector<double> getMasterValues() const {return in_proximal ? solution : MasterProblem::getMasterValues(); }
   virtual double getLBD() const { return m_LBD > -kHighsInf ? m_LBD : MasterProblem::getLBD(); } // TODO might not work for MILP?
 };

@@ -499,21 +499,82 @@ void PrimalDualMasterProblem::pass_model(HighsModel const & model, int num_mu) {
   assert(mu_idx > 0);
 }
 
-bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double solution_cost) {
-    was_cut_objective.push_back(solution_cost < kHighsInf);
-    in_proximal = true;
+double PrimalDualMasterProblem::get_stabilization_tolerance(double UBD, double LBD) {
     auto relgap = UBD < kHighsInf && LBD > -kHighsInf ? (UBD-LBD)/(1+std::fabs(UBD)) : kHighsInf;
-    double tolerance = hipo::clamp(relgap / D, opttol, maxtol);
-    master.setOptionValue("optimality_tolerance", tolerance);
-    master.setOptionValue("ipm_optimality_tolerance", tolerance);
+    return hipo::clamp(relgap / D, opttol, maxtol);
+}
+
+void PrimalDualMasterProblem::ipm_general_setup() {
     master.setOptionValue("solver", kHipoString);
     master.setOptionValue("run_crossover", kHighsOffString);
     master.setOptionValue("centring_gamma", recentring);
-    master.setOptionValue("max_centring_steps_hipo", 100);
     master.setOptionValue("recentring_step", 1.0);
     master.setOptionValue("refine_with_ipx", false);
     master.setOptionValue("presolve", kHighsOffString);
+}
+
+void PrimalDualMasterProblem::ipm_stabilization_setup(double tolerance) {
+    ipm_general_setup();
+    master.setOptionValue("optimality_tolerance", tolerance);
+    master.setOptionValue("ipm_optimality_tolerance", tolerance);
     master.setOptionValue("hipo_optimize_below_accuracy", false);
+    master.setOptionValue("max_centring_steps_hipo", 100);
+}
+
+void PrimalDualMasterProblem::ipm_optimizaiton_setup() {
+    ipm_general_setup();
+    master.setOptionValue("optimality_tolerance", opttol);
+    master.setOptionValue("ipm_optimality_tolerance", opttol);
+    master.setOptionValue("hipo_optimize_below_accuracy", true);
+    master.setOptionValue("max_centring_steps_hipo", 0);
+}
+
+void PrimalDualMasterProblem::warm_start_ipm(bool was_obj_cut) {
+    auto lp = master.getLp(); lp.ensureRowwise();
+    working_point.undo_scaling(model);
+    double infeas_eps = 1e-4;
+    double new_slack;
+    if (was_obj_cut) {
+      double old_mu = working_point.x.at(mu_idx);
+      assert(std::fabs(old_mu - solution.back()) < 1e-3);
+      auto const & a = lp.a_matrix_;
+      // newly added cut is: cnewT x + mu + new_slack = dnew, new_slack <= 0
+      double dnew = lp.row_lower_.back();
+      double cnewTxold = 0;
+      for (std::vector<HighsInt>::size_type iEl = a.start_[a.num_row_ - 1]; iEl < a.index_.size() - 1; iEl++)
+        cnewTxold +=  a.value_[iEl] * solution.at(a.index_[iEl]) ;
+      double new_mu = std::max(old_mu, dnew - cnewTxold + infeas_eps);
+      working_point.shift_x(mu_idx, new_mu - old_mu);
+      int no_cuts = lp.num_row_ - starting_num_row;
+      for (int i = 0; i < no_cuts - 1; ++i ) {
+        int cut_idx = working_point.x.size() - no_cuts + 1 + i;
+        if (was_cut_objective.at(i)) working_point.shift_x(cut_idx, -(new_mu - old_mu));
+      }
+      new_slack = dnew - cnewTxold - new_mu;
+    } else {
+      new_slack = -infeas_eps;
+    }
+    assert(new_slack < 0);
+    working_point.push_back(new_slack, working_point.xl.back(), -new_slack, 0, working_point.zl.back(), infeas_eps);
+}
+
+HighsStatus PrimalDualMasterProblem::solve_ipm(HighsLp const & lp, HighsSolution & solution, hipo::Solver::WorkingPoint & wp) {
+    HighsTimer timer;
+    HighsBasis basis = master.getBasis();
+    HighsModelStatus status = master.getModelStatus();
+    HighsInfo info = master.getInfo();
+    HighsCallback callback(&master);
+    auto start = timer.read();
+    auto ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, solution, status, info, callback, wp);
+    auto end =  timer.read();
+    master_time += end - start;
+    return ret;
+}
+
+bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double solution_cost) {
+    was_cut_objective.push_back(solution_cost < kHighsInf);
+    in_proximal = true;
+    ipm_stabilization_setup(get_stabilization_tolerance(UBD, LBD));
     if (is_close(UBD, LBD, eps)) {
       in_proximal = false;
       master.setOptionValue("solver", kSimplexString);
@@ -531,37 +592,12 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
     // TODO error
     HighsCallback callback(&master);
     timer.start();
+    auto lp = master.getLp(); lp.ensureColwise();
     hipo::Model new_model = hipo::Model {};
-    auto lp = master.getLp();
-    lp.ensureColwise();
     new_model.init(lp, {});
+    auto is_working_point_setup = working_point.is_setup;
     if (working_point.is_setup) {
-      auto lp = master.getLp(); lp.ensureRowwise();
-      working_point.undo_scaling(model);
-      double infeas_eps = 1e-4;
-      double new_slack;
-      double old_mu = working_point.x.at(mu_idx);
-      assert(std::fabs(old_mu - solution.back()) < 1e-3);
-      if (solution_cost < kHighsInf) {
-        auto const & a = lp.a_matrix_;
-        // newly added cut is: cnewT x + mu + new_slack = dnew, new_slack <= 0
-        double dnew = lp.row_lower_.back();
-        double cnewTxold = 0;
-        for (std::vector<HighsInt>::size_type iEl = a.start_[a.num_row_ - 1]; iEl < a.index_.size() - 1; iEl++)
-          cnewTxold +=  a.value_[iEl] * solution.at(a.index_[iEl]) ;
-        double new_mu = std::max(old_mu, dnew - cnewTxold + infeas_eps);
-        working_point.shift_x(mu_idx, new_mu - old_mu);
-        int no_cuts = lp.num_row_ - starting_num_row;
-        for (int i = 0; i < no_cuts - 1; ++i ) {
-          int cut_idx = working_point.x.size() - no_cuts + 1 + i;
-          if (was_cut_objective.at(i)) working_point.shift_x(cut_idx, -(new_mu - old_mu));
-        }
-        new_slack = dnew - cnewTxold - new_mu;
-      } else {
-        new_slack = -infeas_eps;
-      }
-      assert(new_slack < 0);
-      working_point.push_back(new_slack, working_point.xl.back(), -new_slack, 0, working_point.zl.back(), infeas_eps);
+      warm_start_ipm(solution_cost < kHighsInf);
       if (!dual_feas_start) working_point.dual_reciprocal();
       working_point.apply_scaling(new_model);
     }
@@ -581,10 +617,7 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
     stabilised_solution.row_dual = {};
     master.setSolution(stabilised_solution);
     solution = master.getSolution().col_value;
-    master.setOptionValue("optimality_tolerance", opttol);
-    master.setOptionValue("ipm_optimality_tolerance", opttol);
-    master.setOptionValue("hipo_optimize_below_accuracy", true);
-    master.setOptionValue("max_centring_steps_hipo", 0);
+    ipm_optimizaiton_setup();
     auto store = working_point;
     start = timer.read();
     ret = solveHipo(master.getOptions(), timer, lp, HighsHessian {}, basis, stabilised_solution, status, info, callback, working_point);
