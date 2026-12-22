@@ -620,10 +620,8 @@ void PrimalDualMasterProblem::pass_model(HighsModel const & model, int num_mu) {
 bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double solution_cost) {
     was_cut_objective.push_back(solution_cost < kHighsInf);
     in_proximal = true;
-    auto relgap = UBD < kHighsInf && LBD > -kHighsInf ? (UBD-LBD)/(1+std::fabs(UBD)) : 1.;
-    auto tolerance = UBD < kHighsInf && LBD > -kHighsInf  ? relgap / D : 1.;
-    // auto tolerance = std::min({2.75 * relgap * relgap, 1.97, 2.069 -0.342 * std::log(relgap)});
-    tolerance = std::max(tolerance, 1e-6);
+    auto relgap = UBD < kHighsInf && LBD > -kHighsInf ? (UBD-LBD)/(1+std::fabs(UBD)) : kHighsInf;
+    double tolerance = hipo::clamp(relgap / D, opttol, maxtol);
     master.setOptionValue("optimality_tolerance", tolerance);
     master.setOptionValue("ipm_optimality_tolerance", tolerance);
     master.setOptionValue("solver", kHipoString);
@@ -700,8 +698,8 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
     stabilised_solution.row_dual = {};
     master.setSolution(stabilised_solution);
     solution = master.getSolution().col_value;
-    master.setOptionValue("optimality_tolerance", 1e-6);
-    master.setOptionValue("ipm_optimality_tolerance", 1e-6);
+    master.setOptionValue("optimality_tolerance", opttol);
+    master.setOptionValue("ipm_optimality_tolerance", opttol);
     master.setOptionValue("hipo_optimize_below_accuracy", true);
     master.setOptionValue("max_centring_steps_hipo", 0);
     auto store = working_point;
