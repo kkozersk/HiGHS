@@ -3,40 +3,40 @@
 #include <iostream>
 #include <string>
 #include <cstdlib>
+#include <unistd.h>
 const int max_iters = 5000;
-const std::string dir = "../";
 
-int main() {
+int main(int argc, char**  argv) {
+  if (argc < 9) {
+    std::cerr << "Usage: "<< argv[0] << argc << " [algorithm] [eps] [logfile] [corefile] [stochfile] [timefile] [testname] [subproblem lb]" << std::endl;
+    return 1;
+  }
+  std::string algorithm = argv[1];
+  double eps = std::stod(argv[2]);
+  std::string logfile = argv[3];
+  std::string corefile = argv[4];
+  std::string stochfile = argv[5];
+  std::string timefile = argv[6];
+  std::string note = argv[7];
+  double sub_lb = std::stod(argv[8]);
+  double D;
+  if (algorithm == "pd")
+	  if (argc < 10) {
+		std::cerr << "Usage for the PD algorithm: "<< argv[0] << argc << " pd [eps] [logfile] [corefile] [stochfile] [timefile] [testname] [subproblem lb] [D]" << std::endl;
+		return 1;
+	  }
+ 	 else D = std::stod(argv[9]); 
+
   Highs highs;
-  double eps = std::stod(getenv("EPS"));
-  std::string baselogfile = getenv("BASELOGFILE");
-  std::string corefile =  getenv("COREFILE");
-  std::string stochfile =  getenv("STOCHFILE");
-  std::string timefile =  getenv("TIMEFILE");
-  std::string note = getenv("NOTE");
-  double expected = std::stod(getenv("EXPECTED"));
-  double sub_lb = std::stod(getenv("SUBLB"));
-  std::string algorithm = getenv("ALGORITHM");
-  std::cout << getenv("---------------------") << std::endl;
-  std::cout << note << " " << algorithm << std::endl;
-  std::cout << getenv("---------------------") << std::endl;
-  std::string recentring_accuracy = getenv("RECENTRING"); // 1e-5
-  std::string gamma = getenv("GAMMA"); //0.5
-  std::string omega = getenv("OMEGA"); //0.9
-  std::string Tl = getenv("TL"); // 0.49
-  std::string Tu = getenv("TU"); // 0.51
-  std::string D = getenv("D"); // 0.51
-    
-  auto core_and_tree = build_stochastic_tree(dir + corefile, dir + timefile, dir + stochfile);
+  auto core_and_tree = build_stochastic_tree(corefile, timefile, stochfile);
   MasterProblem * master;
   if (algorithm == "standard") { master = new StandardMasterProblem(); }
-  else if (algorithm == "qp")  { master = new LevelSetQpMasterProblem(std::stod(gamma), std::stod(omega)); }
-  else if (algorithm == "pd")  { master = new PrimalDualMasterProblem(std::stod(D), std::stod(recentring_accuracy)); }
-  else if (algorithm == "ipm") { master = new LevelSetIpmMasterProblem(std::stod(Tl), std::stod(Tu), std::stod(recentring_accuracy)); }
+  else if (algorithm == "qp")  { master = new LevelSetQpMasterProblem(); }
+  else if (algorithm == "pd")  { master = new PrimalDualMasterProblem(D); }
+  else if (algorithm == "ipm") { master = new LevelSetIpmMasterProblem(); }
   else { assert (1==0); }
   auto res = benders_l_shaped(core_and_tree.first, core_and_tree.second, {}, sub_lb, *master, eps, max_iters, BendersAlgorithm::GAP::RELGAP);
-  auto logfile = baselogfile + "_" + algorithm + ".csv";
-  res.note(expected, note, logfile);
+  res.note(-kHighsInf, note, logfile);
 
   delete master;
   return 0;

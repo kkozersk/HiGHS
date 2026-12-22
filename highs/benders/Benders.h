@@ -235,7 +235,7 @@ class PrimalDualMasterProblem : public MasterProblem {
   bool dual_feas_start;
   double maxtol, opttol;
   public:
-  PrimalDualMasterProblem(double D, double accuracy=1e-1, bool dual_feas_start = true, double maxtol=1.0, double opttol=1e-7)
+  PrimalDualMasterProblem(double D=2, double accuracy=1e-1, bool dual_feas_start = true, double maxtol=1.0, double opttol=1e-7)
     : D(D), recentring(1-accuracy), dual_feas_start(dual_feas_start), maxtol(maxtol), opttol(opttol) {}
   void pass_model(HighsModel const & model, int num_mu=1);
   bool solve(double UBD, double LBD, double eps, double solution_cost); 
@@ -270,7 +270,7 @@ class LevelSetQpMasterProblem : public LevelSetMasterProblem {
   HighsHessian create_level_set_hessian(int num_master_variables, int num_mu) const;
   std::pair<NonZeroVector, double> create_distance_costs() const;
   public:
-  LevelSetQpMasterProblem(double gamma, double omega) : gamma(gamma), orig_gamma(gamma), omega(omega) {}
+  LevelSetQpMasterProblem(double gamma=0.5, double omega=0.9) : gamma(gamma), orig_gamma(gamma), omega(omega) {}
    bool solve(double UBD, double LBD, double eps, double solution_cost); 
    void pass_model(HighsModel const & model, int num_mu=1);
 };
@@ -283,7 +283,7 @@ class LevelSetIpmMasterProblem : public LevelSetMasterProblem {
     return (UBD == kHighsInf) || !is_close(UBD, LBD, eps);
   }
   public:
-  LevelSetIpmMasterProblem(double gamma_l, double gamma_u, double accuracy=1e-1): gamma_l(gamma_l), gamma_u(gamma_u), recentring(1-accuracy) {}
+  LevelSetIpmMasterProblem(double gamma_l=0.5, double gamma_u=0.5, double accuracy=1e-1): gamma_l(gamma_l), gamma_u(gamma_u), recentring(1-accuracy) {}
   bool solve(double UBD, double LBD, double eps, double solution_cost); 
   void pass_model(HighsModel const & model, int num_mu=1);
 };
