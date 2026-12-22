@@ -51,16 +51,6 @@ bool fix_master_variables(Highs & subproblem, std::set<HighsInt> const & master_
   return true;
 }
 
-// void save_master_variables(Highs & subproblem, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values) {
-//   std::vector<double> result;
-//   std::vector<double> x (subproblem.getNumCol(), 0);
-//   int master_index = 0;
-//   for (auto subproblem_index : master_variables) {
-//     x.at(subproblem_index) = master_values.at(master_index++);
-//   }
-//   subproblem.getLp().a_matrix_.product(result, x);
-// }
-
 std::set<HighsInt> sequence_complement(std::set<HighsInt> const & set, HighsInt max_number) {
   std::set<HighsInt> complement;
   for (HighsInt i = 0; i < max_number; i++)
@@ -126,8 +116,6 @@ HighsSparseMatrix construct_extension_matrix(HighsLp const & base_problem, std::
 
 void create_feasibility_subproblem(Highs & feas_subproblem, HighsLp const & base_problem, std::set<HighsInt> const & master_variables, std::set<HighsInt> const & mixed_rows,  std::set<HighsInt> const & master_only_rows, 
   HighsSparseMatrix const & extension_matrix) {
-  
-    // return;
   feas_subproblem.setOptionValue("output_flag", false);
   feas_subproblem.setOptionValue("log_to_console", false);
   feas_subproblem.passModel(base_problem);
@@ -214,7 +202,6 @@ std::set<HighsInt> discover_master_variables(std::vector<std::string> const & va
 }
 
 BendersIterationInfo solve_feasibility_subproblem(Highs & subproblem, BendersIterationInfo info, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values) {
-  // assert(1==0);
   fix_master_variables(subproblem, master_variables, master_values);
   auto start = subproblem.getRunTime();
   info.was_error = info.was_error || subproblem.run() == HighsStatus::kError ;//|| subproblem.getModelStatus() != HighsModelStatus::kOptimal;
@@ -225,7 +212,6 @@ BendersIterationInfo solve_feasibility_subproblem(Highs & subproblem, BendersIte
 
 BendersIterationInfo solve_subproblem(Highs & subproblem, BendersIterationInfo info, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values) {
   fix_master_variables(subproblem, master_variables, master_values);
-  // save_master_variables(subproblem, master_variables, master_values);
   auto start = subproblem.getRunTime();
   info.was_error = info.was_error || subproblem.run() == HighsStatus::kError;
   auto end =  subproblem.getRunTime();
@@ -233,14 +219,6 @@ BendersIterationInfo solve_subproblem(Highs & subproblem, BendersIterationInfo i
   info.was_subproblem_feasible = subproblem.getModelStatus() == HighsModelStatus::kOptimal;
   return info;
 }
-
-// BendersIterationInfo solve_master(Highs & master, BendersIterationInfo info) {
-//   auto start = master.getRunTime();
-//   info.was_error = info.was_error || master.run() == HighsStatus::kError;
-//   auto end =  master.getRunTime();
-//   info.master_time += end - start;
-//   return info;
-// }
 
 double calculate_solution_cost(Highs const & master, double subproblem_cost, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values) {
   auto const & master_costs = master.getLp().col_cost_;
@@ -253,11 +231,6 @@ double calculate_solution_cost(Highs const & master, double subproblem_cost, std
 double calculate_solution_cost(Highs const & master, Highs const & subproblem, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values) {
   return calculate_solution_cost(master, subproblem.getObjectiveValue(), master_variables, master_values);
 }
-//TODO: Fix!
-// BendersRet benders(HighsLp & base_problem, std::string const & master_name_pattern, std::vector<double> const & starting_point, double eps, std::vector<OptionValue> const & masterOptions) { 
-//   auto master_variables = discover_master_variables(base_problem.col_names_, master_name_pattern);
-//   return benders(base_problem, master_variables, starting_point);
-// }
 
 BendersRet benders(HighsLp & base_problem, std::set<HighsInt> const & master_variables, std::vector<double> const & starting_point, double subproblem_lb,
    double eps, int max_iter) { 
@@ -267,63 +240,6 @@ BendersRet benders(HighsLp & base_problem, std::set<HighsInt> const & master_var
   BendersAlgorithm benders(eps, max_iter);
   return benders.benders_loop(problems, master_variables, starting_point, master_solver);
 }
-
-// BendersRet multi_benders_loop(MultiBendersProblems & problems, std::set<HighsInt> const & master_variables,
-//                      std::vector<double> const & starting_point, double eps, int max_iter, MasterAdaptationParams params) { 
-//   BendersIterationInfo info;
-//   auto master_values = starting_point;
-//   int iter = 0;
-//   double UBD = kHighsInf, LBD = -kHighsInf;
-//   int no_subproblems = problems.subproblems.size();
-//   bool was_all_feas = false;
-//   std::vector<double> new_rhs(no_subproblems);
-//   std::vector<double> cut_ubs(no_subproblems, kHighsInf);
-//   HighsSparseMatrix new_cuts;
-//   while (UBD - LBD > eps && !info.was_error && iter++ < max_iter) {
-//     zerovec(new_rhs);
-//     new_cuts.clear();
-//     new_cuts.ensureRowwise();
-//     new_cuts.num_col_ = problems.master.getNumCol(); 
-//     int feas_count = 0;
-//     double subproblem_costs = 0;
-//     bool all_feasible = true;
-//     for (int i = 0; i < no_subproblems; ++i) { 
-//       auto & subproblem = problems.subproblems.at(i);
-//       info = solve_subproblem(subproblem, info, master_variables, master_values);
-//       if (info.was_subproblem_feasible) {
-//         feas_count++;
-//         subproblem_costs += subproblem.getObjectiveValue();
-//         auto cut = form_cut(subproblem, master_variables, master_values, CutType::Objective, i);
-//         new_rhs.at(i) = cut.rhs;
-//         new_cuts.addVec(cut.coefficients.number_of_nonzeros, cut.coefficients.nonzero_indices.data(), cut.coefficients.nonzero_values.data());
-//       }
-//       else {
-//         all_feasible = false;
-//         auto & feas_subproblem = problems.feas_subproblems.at(i);
-//         info = solve_feasibility_subproblem(feas_subproblem, info, master_variables, master_values);
-//         auto cut = form_cut(feas_subproblem, master_variables, master_values, CutType::Feasibility, i);
-//         new_rhs.at(i) = cut.rhs;
-//         new_cuts.addVec(cut.coefficients.number_of_nonzeros, cut.coefficients.nonzero_indices.data(), cut.coefficients.nonzero_values.data());
-//       }
-//     }
-//     if (all_feasible) {
-//         double solution_cost = calculate_solution_cost(problems.master, subproblem_costs, master_variables, master_values);
-//         UBD = std::min(UBD, solution_cost);
-//         if (UBD - LBD <= eps) break;
-//     }
-//     problems.master.addRows(
-//       new_cuts.num_row_, new_rhs.data(), cut_ubs.data(), 
-//       new_cuts.numNz(), new_cuts.start_.data(), new_cuts.index_.data(), new_cuts.value_.data()
-//     );
-//     info = solve_master(problems.master, info);
-//     // if (problems.master.getModelStatus() != HighsModelStatus::kOptimal && problems.master.getModelStatus() != HighsModelStatus::kUnknown)
-//     //   assert(1 == 0);
-//     master_values = problems.master.getSolution().col_value;
-//     problems.master.getDualObjectiveValue(LBD);
-
-//   }
-//   return {UBD-LBD, UBD, info, iter};
-// }
 
 BendersRet benders_l_shaped(SmpsCoreStructure & core, StochasticTree & tree, 
   std::vector<double> const & starting_point, double subproblem_lb, MasterProblem & master_solver, double eps, int max_iter, BendersAlgorithm::GAP gap_type) {
@@ -504,7 +420,6 @@ void LevelSetMasterProblem::pass_model(HighsModel const & model, int no_mu) {
 void LevelSetQpMasterProblem::pass_model(HighsModel const & model, int no_mu) {
   LevelSetMasterProblem::pass_model(model, no_mu);
   level_set_master.passHessian(create_level_set_hessian(model.lp_.num_col_ - no_mu, no_mu));
-  // level_set_master.setOptionValue("solver", kQpAsmString);
   level_set_master.setOptionValue("solver", kHipoString);
 }
 
@@ -584,10 +499,6 @@ bool LevelSetIpmMasterProblem::solve(double UBD, double LBD, double eps, double 
     }
     return !error;
 }
-
-// void ProximalIPMMasterProblem::pass_model(HighsModel const & model, int no_mu) {
-//   MasterProblem::pass_model(model, no_mu);
-// }
 
 std::vector<double> MasterProblem::starting_point() {
   solve_problem_with_logging(master);

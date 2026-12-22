@@ -135,7 +135,6 @@ void Solver::solve(WorkingPoint const & starting_point) {
 void Solver::runIpm(WorkingPoint const & starting_point) {
   if (initialise(starting_point)) return;
 
-  // recentring();
   while (iter_ < options_.max_iter) {
     if (prepareIter()) break;
     if (predictor()) break;
@@ -143,7 +142,6 @@ void Solver::runIpm(WorkingPoint const & starting_point) {
     makeStep();
   }
   if (iter_ == options_.max_iter) checkTermination();
-  // if (it_->pdgap > 1e-8) recentring();
   recentring();
 
   terminate();
@@ -1419,7 +1417,6 @@ bool Solver::failed() const { return statusIsFailed(); }
 bool isWellCentered(double mu, double gamma, Model const & model, VecRef xl, VecRef zl, VecRef xu, VecRef zu) {
   double xz_lb = mu * gamma, xz_ub = mu / gamma;
   auto const & free_vars = model.freeVars();
-  // assert(free_vars.empty());
   for (Int i = 0; i < model.n(); ++i) {
     if (model.hasLb(i) && model.lb(i) == model.ub(i))
       continue;

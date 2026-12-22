@@ -19,12 +19,6 @@ struct RowDivision {
   std::set<HighsInt> master_only_rows;
 };
 
-// struct BendersProblems {
-//   Highs master;
-//   Highs subproblem;
-//   Highs feas_subproblem;
-// };
-
 struct MultiBendersProblems {
   Highs master;
   std::vector<Highs> subproblems;
@@ -119,7 +113,6 @@ HighsInt find_row_index(std::vector<HighsInt> const & csr_starts, HighsInt index
 RowDivision divide_rows(std::vector<HighsInt> const & csr_index, std::vector<HighsInt> const & csr_starts, std::set<HighsInt> const & master_variables); 
 RowDivision divide_rows(HighsSparseMatrix & constraint_matrix, std::set<HighsInt> const & master_variables);
 void fix_variable(Highs & problem, HighsInt variable_index, double value);
-// void unfreeze_mu(Highs & master, std::set<HighsInt> const & master_variables, HighsInt subproblem_no=0);
 bool fix_master_variables(Highs & subproblem, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values);
 std::set<HighsInt> sequence_complement(std::set<HighsInt> const & set, HighsInt max_number);
 void create_master_problem(Highs & master, HighsLp const & base_problem, std::set<HighsInt> const & master_variables, std::set<HighsInt> const & subproblem_rows, double subproblem_lb, int no_subproblems=1);
@@ -130,7 +123,6 @@ void create_feasibility_subproblem(Highs & feas_subproblem, HighsLp const & base
 HighsSparseMatrix construct_extension_matrix(HighsLp const & base_problem, std::set<HighsInt> const & mixed_rows);
 void decompose_problem(MultiBendersProblems & problems, HighsLp const & base_problem, std::set<HighsInt> const & master_variables, RowDivision const & row_division, double subproblem_lb);
 void decompose_problem(MultiBendersProblems & problems, HighsLp & base_problem, std::set<HighsInt> const & master_variables, double subproblem_lb);
-// std::vector<double> get_all_multipliers(Highs const & subproblem);
 std::vector<double> get_master_multipliers(Highs const & subproblem, std::set<HighsInt> const & master_variables);
 NonZeroVector create_nonzero_vector(std::vector<double> const & base_vector);
 NonZeroVector add_mu_entry(NonZeroVector vector, HighsInt mu_index);
@@ -140,13 +132,11 @@ std::set<HighsInt> discover_master_variables(std::vector<std::string> const & va
 std::set<HighsInt> discover_master_variables(std::vector<std::string> const & variable_names, std::string const & master_name_pattern);
 BendersIterationInfo solve_feasibility_subproblem(Highs & subproblem, BendersIterationInfo info, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values);
 BendersIterationInfo solve_subproblem(Highs & subproblem, BendersIterationInfo info, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values);
-// BendersIterationInfo solve_master(Highs & master, BendersIterationInfo info);
 double calculate_solution_cost(Highs const & master, double subproblem_cost, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values);
 double calculate_solution_cost(Highs const & master, Highs const & subproblem, std::set<HighsInt> const & master_variables, std::vector<double> const & master_values);
 BendersRet benders(HighsLp & base_problem, std::set<HighsInt> const & master_variables, std::vector<double> const & starting_point, double subproblem_lb, double eps=1e-3, int max_iter=1e2);
 
 
-// BendersRet benders_loop(MultiBendersProblems & problems, std::set<HighsInt> const & master_variables, std::vector<double> const & starting_point, double eps, int max_iter);
 
 inline double vecsum(std::vector<double> const & vec) {
   return std::accumulate(vec.begin(), vec.end(), 0.);
@@ -205,7 +195,6 @@ class BendersAlgorithm {
   bool error = false;
   int iter = 0;
   protected:
-  // bool signalize_error() { error = true; }
   public: 
   BendersAlgorithm(double eps=1e-3, int max_iter=500, GAP gap_type=ABSGAP) : eps(eps), max_iter(max_iter), gap_type(gap_type) {}
   virtual ~BendersAlgorithm() {};
@@ -219,7 +208,6 @@ class BendersAlgorithm {
   double getUBD() const { return UBD; }
   double get_abs_gap() const { return UBD - LBD; }
   double get_rel_gap() const { return UBD == kHighsInf ? kHighsInf : (UBD-LBD)/(1 + std::fabs(UBD)); }
-  // double is_close() const { return get_abs_gap() <= 10 * eps || get_rel_gap() <= 10 * eps;  }
   double is_gap_closed() const { return (gap_type == ABSGAP ? get_abs_gap() : get_rel_gap())<= eps; }
   bool was_error() const { return error; }
 };
@@ -246,7 +234,6 @@ class ProximalIPMMasterProblem : public MasterProblem {
   ProximalIPMMasterProblem(int starting_optim_steps = 5, int increment_every_n_iter=2, double centring=1e-5):
     optim_steps(starting_optim_steps), increment_every_n_iter(increment_every_n_iter), feas_iter_counter(0), centring(centring) 
     {}
-  // void pass_model(HighsModel const & model, int num_mu=1);
   bool solve(double UBD, double LBD, double eps, double solution_cost); 
   std::vector<double> getMasterValues() const {return in_proximal ? solution : MasterProblem::getMasterValues(); }
 };
