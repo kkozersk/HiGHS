@@ -89,6 +89,7 @@ class Solver {
     void undo_scaling(Model const & model);
     void push_back(double new_x, double new_xl, double new_xu, double new_y, double new_zl, double new_zu);
     void shift_x(int i, double delta_x);
+    void dual_reciprocal();
   };
   // ===================================================================================
   // Load an LP or QP:

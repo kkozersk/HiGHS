@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <vector>
 
 #include "hipo/ipm/Status.h"
 #include "ipm/IpxWrapper.h"
@@ -1491,6 +1492,13 @@ void Solver::WorkingPoint::shift_x(int i, double delta_x) {
     x.at(i) +=  delta_x;
     xl.at(i) += delta_x; 
     xu.at(i) -= delta_x; 
+}
+
+void Solver::WorkingPoint::dual_reciprocal() {
+  for (std::vector<double>::size_type i = 0; i < xl.size(); ++i) {
+    if (xl.at(i) != 0) zl.at(i) = 1. / xl.at(i);
+    if (xu.at(i) != 0) zu.at(i) = 1. / xu.at(i);
+  }
 }
 
 }  // namespace hipo

@@ -680,6 +680,7 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
       }
       assert(new_slack < 0);
       working_point.push_back(new_slack, working_point.xl.back(), -new_slack, 0, working_point.zl.back(), infeas_eps);
+      if (!dual_feas_start) working_point.dual_reciprocal();
       working_point.apply_scaling(new_model);
     }
     model = new_model;

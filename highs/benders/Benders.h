@@ -261,10 +261,11 @@ class PrimalDualMasterProblem : public MasterProblem {
   std::vector<bool> was_cut_objective {};
   double D;
   double recentring;
+  bool dual_feas_start;
   double maxtol, opttol;
   public:
-  PrimalDualMasterProblem(double D, double accuracy=1e-1, double maxtol=1.0, double opttol=1e-7)
-    : D(D), recentring(1-accuracy), maxtol(maxtol), opttol(opttol) {}
+  PrimalDualMasterProblem(double D, double accuracy=1e-1, bool dual_feas_start = true, double maxtol=1.0, double opttol=1e-7)
+    : D(D), recentring(1-accuracy), dual_feas_start(dual_feas_start), maxtol(maxtol), opttol(opttol) {}
   void pass_model(HighsModel const & model, int num_mu=1);
   bool solve(double UBD, double LBD, double eps, double solution_cost); 
   std::vector<double> getMasterValues() const {return in_proximal ? solution : MasterProblem::getMasterValues(); }
