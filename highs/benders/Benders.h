@@ -200,6 +200,7 @@ class PrimalDualMasterProblem : public MasterProblem {
   double recentring;
   bool dual_feas_start;
   double maxtol, opttol;
+  double m_LBD = -kHighsInf;
   public:
   PrimalDualMasterProblem(double D=2, double accuracy=1e-1, bool dual_feas_start = true, double maxtol=1.0, double opttol=1e-7)
     : D(D), recentring(1-accuracy), dual_feas_start(dual_feas_start), maxtol(maxtol), opttol(opttol) {}
@@ -212,6 +213,8 @@ class PrimalDualMasterProblem : public MasterProblem {
   void warm_start_ipm(bool was_obj_cut);
   HighsStatus solve_ipm(HighsLp const & lp, HighsTimer & timer, HighsSolution & solution, hipo::Solver::WorkingPoint & wp);
   std::vector<double> getMasterValues() const {return stabilised_solution.empty() ? MasterProblem::getMasterValues() : stabilised_solution; }
+  virtual double getLBD() const { return m_LBD > -kHighsInf ? m_LBD : MasterProblem::getLBD(); } // TODO might not work for MILP?
+
 };
 
 class LevelSetMasterProblem : public MasterProblem {

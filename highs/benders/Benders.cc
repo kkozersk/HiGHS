@@ -577,6 +577,7 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
       master.setOptionValue("presolve", kHighsOnString);
       master.setOptionValue("optimality_tolerance", 1e-8);
       solve_problem_with_logging(master);
+      master.getDualObjectiveValue(m_LBD);
       return true;
     }
     ipm_stabilisation_setup(get_stabilisation_tolerance(UBD, LBD));
@@ -603,8 +604,9 @@ bool PrimalDualMasterProblem::solve(double UBD, double LBD, double eps, double s
     auto store = working_point;
     ret = solve_ipm(lp, timer, working_solution, working_point);
     if (ret == HighsStatus::kError) {assert(1 == 0); error = true; return false;}
+    computeDualObjectiveValue(master.getModel(), working_solution, m_LBD);
     working_point = store;
-    master.setSolution(working_solution);
+
     return true;
     // return !info.was_error; //TODO better status checking
 }
